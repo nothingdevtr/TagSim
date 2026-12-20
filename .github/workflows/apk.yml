@@ -18,11 +18,28 @@ jobs:
         with:
           node-version: 20
 
-      - name: Java 17 kur
-        uses: actions/setup-java@v4
+      - name: Java 21 kur
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
+
+      - name: Web dosyalarını www klasörüne hazırla
+        run: |
+          mkdir -p www
+          if [ ! -f "www/index.html" ]; then
+            if [ -f "index.html" ]; then
+              cp index.html www/index.html
+            else
+              HTML_FILE=$(find . -maxdepth 2 -name "*.html" | head -n 1)
+              if [ -n "$HTML_FILE" ]; then
+                cp "$HTML_FILE" www/index.html
+              else
+                echo "HATA: www/index.html veya herhangi bir .html dosyası bulunamadı."
+                exit 1
+              fi
+            fi
+          fi
 
       - name: Capacitor projesini oluştur
         run: |
@@ -33,7 +50,6 @@ jobs:
 
       - name: Tam ekran (Immersive / Çerçevesiz) ayarını ekle
         run: |
-          # Status bar ve navigation bar gizleme (MainActivity.java içine eklenir)
           MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
           python3 -c '
           import sys
