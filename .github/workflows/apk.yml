@@ -1,0 +1,95 @@
+name: Build Fullscreen APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v4
+
+      - name: Node.js kur
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Java 17 kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Capacitor projesini oluştur
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "TAG Simulator" "com.tagsimulator.game" --web-dir www
+          npx cap add android
+
+      - name: Tam ekran (Immersive / Çerçevesiz) ayarını ekle
+        run: |
+          # Status bar ve navigation bar gizleme (MainActivity.java içine eklenir)
+          MAIN_ACTIVITY=$(find android/app/src/main/java -name "MainActivity.java" | head -n 1)
+          python3 -c '
+          import sys
+          path = sys.argv[1]
+          with open(path, "r") as f:
+              code = f.read()
+          code = code.replace(
+              "public class MainActivity extends BridgeActivity {}",
+              """import android.os.Bundle;
+          import android.view.View;
+          import android.view.WindowManager;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              protected void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+                  getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                  getWindow().getDecorView().setSystemUiVisibility(
+                      View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                      | View.SYSTEM_UI_FLAG_FULLSCREEN
+                      | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                      | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                      | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                      | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                  );
+              }
+
+              @Override
+              public void onWindowFocusChanged(boolean hasFocus) {
+                  super.onWindowFocusChanged(hasFocus);
+                  if (hasFocus) {
+                      getWindow().getDecorView().setSystemUiVisibility(
+                          View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                          | View.SYSTEM_UI_FLAG_FULLSCREEN
+                          | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                          | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                          | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                          | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                      );
+                  }
+              }
+          }"""
+          )
+          with open(path, "w") as f:
+              f.write(code)
+          ' "$MAIN_ACTIVITY"
+
+      - name: Dosyaları Android projesine senkronize et
+        run: npx cap sync android
+
+      - name: Debug APK derle
+        working-directory: android
+        run: ./gradlew assembleDebug
+
+      - name: APK dosyasını çıktı olarak yükle
+        uses: actions/upload-artifact@v4
+        with:
+          name: tag-simulator-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
